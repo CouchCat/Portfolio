@@ -1,7 +1,6 @@
 // One continuous scene from orbit down to street level. Places are camera poses; flights run between them.
-// Runs in a worker (scene-worker.js), so nothing here can touch the page.
 import * as THREE from '../vendor/three.module.js';
-import { R, DC, direction, makeEarth, makeLights, makeStars, makeMars, makeSatellite, cityPoints } from './bodies.js';
+import { R, DC, direction, makeEarth, makeLights, makeStars, makeMars, makeSatellite, cityPoints, paintClouds, paintRelief } from './bodies.js';
 import { buildCity, breathe } from './city.js';
 
 const KM = 1 / 63.71;
@@ -21,41 +20,19 @@ function facing({ up, east, north }, heading, pitch) {
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), forward, up));
 }
 
-// A reflection map made ahead by tools/bake.js: 128 pixel cube faces and their blurred copies, half floats
-async function loadReflections() {
-  const data = new Uint16Array(await (await fetch(asset('reflections.bin'))).arrayBuffer());
-  let at = 0;
-  const levels = [128, 64, 32, 16, 8, 4].map((size) => Array.from({ length: 6 }, () => {
-    return new THREE.DataTexture(data.subarray(at, at += size * size * 4), size, size, THREE.RGBAFormat, THREE.HalfFloatType);
-  }));
-  const map = new THREE.CubeTexture(levels[0], THREE.CubeReflectionMapping, undefined, undefined, THREE.LinearFilter, THREE.LinearMipmapLinearFilter, THREE.RGBAFormat, THREE.HalfFloatType);
-  map.mipmaps = levels.slice(1).map((image) => ({ image }));
-  map.generateMipmaps = false;
-  map.flipY = false;
-  map.isPMREMTexture = map.isRenderTargetTexture = true;
-  map.needsUpdate = true;
-  return map;
-}
-
-const asset = (name) => new URL(`../assets/${name}`, import.meta.url).href;
-
-export async function createScene(canvas, { view, onFrame, gl }) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true, ...gl });
-  renderer.setPixelRatio(Math.min(view.ratio, 1.5));
-  renderer.setClearColor('#010204');
+export async function createScene(canvas, { onFrame }) {
+  // Bitmaps are decoded off the main thread
   const loader = new THREE.ImageBitmapLoader();
-  const picture = async (name) => {
-    const map = new THREE.Texture(await loader.loadAsync(asset(name)));
+  const [day, night] = await Promise.all(['day', 'night'].map(async (name) => new THREE.Texture(await loader.loadAsync(`assets/earth/${name}.jpg`))));
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setClearColor('#010204');
+  for (const map of [day, night]) {
     map.anisotropy = 8;
     map.flipY = false;
     map.needsUpdate = true;
-    return map;
-  };
-  const [day, night, clouds, ground, reflections] = await Promise.all([...['earth/day.jpg', 'earth/night.jpg', 'earth/clouds.webp', 'mars.webp'].map(picture), loadReflections()]);
-  for (const map of [clouds, ground]) {
-    map.wrapS = THREE.RepeatWrapping;
-    map.generateMipmaps = false;
-    map.minFilter = THREE.LinearFilter;
+    await breathe();
+    renderer.initTexture(map);
   }
 
   const scene = new THREE.Scene();
@@ -64,57 +41,65 @@ export async function createScene(canvas, { view, onFrame, gl }) {
   // Just after sunset in Washington, the last light in the west
   const sun = here.east.clone().multiplyScalar(-Math.cos(-21 * rad) * Math.cos(-6 * rad))
     .addScaledVector(here.north, Math.cos(-21 * rad) * Math.sin(-6 * rad)).addScaledVector(here.up, Math.sin(-21 * rad)).normalize();
-  const shared = { time: { value: 0 }, descent: { value: 0 }, pixel: { value: renderer.getPixelRatio() }, focal: { value: 1 }, share: { value: 0 }, cloudMap: { value: clouds } };
+  const shared = { time: { value: 0 }, descent: { value: 0 }, pixel: { value: renderer.getPixelRatio() }, focal: { value: 1 }, share: { value: 0 }, cloudMap: { value: await paintClouds(renderer) } };
 
   scene.add(...makeEarth(sun, shared, { day, night }));
+  await breathe();
   const lights = makeLights(night.image, shared);
+  await breathe();
   const stars = makeStars()(shared);
-  const mars = makeMars(sun, ground);
+  const mars = makeMars(sun, await paintRelief(renderer));
   const craft = makeSatellite();
   scene.add(lights, stars, mars, craft);
 
   const city = new THREE.Group();
-  city.matrixAutoUpdate = false;
-  city.matrix.makeBasis(here.east, here.north, here.up).scale(new THREE.Vector3(KM, KM, KM)).setPosition(here.up.clone().multiplyScalar(R + .0006));
-  scene.add(city);
-  let groundMesh, streets, moveCars;
-  // Built after the first picture is up. From orbit it is barely a glow.
-  async function addCity() {
-    const { geometry, carGeometry, moveCars: move, ground, groundTexture } = await buildCity();
-    groundMesh = new THREE.Mesh(ground, new THREE.ShaderMaterial({
-      uniforms: { ...shared, map: { value: groundTexture } }, transparent: true, depthWrite: false,
-      vertexShader: 'varying vec2 at; void main(){ at = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `uniform sampler2D map; uniform float descent; varying vec2 at;
+  const { geometry, carGeometry, moveCars, ground, groundTexture } = await buildCity();
+  await breathe();
+  renderer.initTexture(groundTexture);
+  await breathe();
+  const groundMaterial = new THREE.ShaderMaterial({
+    uniforms: { ...shared, map: { value: groundTexture } }, transparent: true, depthWrite: false,
+    vertexShader: 'varying vec2 at; void main(){ at = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform sampler2D map; uniform float descent; varying vec2 at;
 void main(){
   float lit = texture2D(map, at / 88. + .5).r;
   vec3 c = vec3(.012, .016, .024) + mix(vec3(1., .42, .12), vec3(1., .72, .42), lit) * lit * .72;
   gl_FragColor = vec4(c, descent * .96 * (1. - smoothstep(24., 43., length(at))));
 }`,
-    }));
-    streets = cityPoints(geometry, shared);
-    const cars = cityPoints(carGeometry, shared);
-    cars.frustumCulled = false;
-    groundMesh.renderOrder = 1; streets.renderOrder = cars.renderOrder = 2;
-    const parts = new THREE.Group().add(groundMesh, streets, cars);
-    await breathe();
-    renderer.initTexture(groundTexture);
-    await renderer.compileAsync(parts, camera, scene);
-    move(clock);
-    moveCars = move;
-    city.add(groundMesh, streets, cars);
-    wake();
-  }
+  });
+  const cars = cityPoints(carGeometry, shared);
+  cars.frustumCulled = false;
+  const streets = cityPoints(geometry, shared), groundMesh = new THREE.Mesh(ground, groundMaterial);
+  groundMesh.renderOrder = 1; streets.renderOrder = cars.renderOrder = 2;
+  city.add(groundMesh, streets, cars);
+  city.matrixAutoUpdate = false;
+  city.matrix.makeBasis(here.east, here.north, here.up).scale(new THREE.Vector3(KM, KM, KM)).setPosition(here.up.clone().multiplyScalar(R + .0006));
+  scene.add(city);
   const onGround = (x, y) => new THREE.Vector3(x, y, -(x * x + y * y) / 12742).applyMatrix4(new THREE.Matrix4().copy(city.matrix));
 
   // Sunlight, light from the Earth below, and a small painted surrounding for the metal to reflect
   const sunlight = new THREE.DirectionalLight('#fff3e2', 3.6);
   sunlight.position.copy(here.east).multiplyScalar(-.8).addScaledVector(here.up, .42).addScaledVector(here.north, -.42);
   scene.add(sunlight, new THREE.HemisphereLight('#5a6270', '#4a6a94', .8));
-  scene.environment = reflections;
+  const room = new THREE.Scene();
+  const wall = (color, x, y, z, s) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(s, 24, 16), new THREE.MeshBasicMaterial({ color }));
+    m.position.set(x, y, z);
+    room.add(m);
+  };
+  room.background = new THREE.Color('#05070a');
+  wall(new THREE.Color(6, 5.4, 4.6), -7, 3, 4, 2);
+  wall(new THREE.Color(.16, .28, .46), 0, -11, 0, 8);
+  wall(new THREE.Color(.5, .55, .62), 6, 5, 6, 2);
+  const maker = new THREE.PMREMGenerator(renderer);
+  scene.environment = maker.fromScene(room, .04).texture;
   scene.environmentIntensity = .75;
+  maker.dispose();
+  await renderer.compileAsync(scene, camera);
 
   const anchors = { mars: mars.position, satellite: craft.position, area: onGround(0, 0), dc: onGround(1.2, -.1), arlington: onGround(-5, -.6), gym: onGround(-20, -4) };
-  let poses, { width, height, calm } = view, tall, tan, place = 'home', flight = null, queue = null, covered = false, running = true, last = 0, clock = 0;
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let poses, width, height, tall, tan, place = 'home', flight = null, queue = null, covered = false, running = false, last = 0, clock = 0;
   let instrument = -1;
 
   const ray = ([x, y]) => new THREE.Vector3(x * tan * camera.aspect, y * tan, -1).normalize();
@@ -122,6 +107,7 @@ void main(){
   const pose = (focus, distance, spot, q) => ({ focus, q, position: focus.clone().addScaledVector(ray(spot).applyQuaternion(q), -distance) });
 
   function layout() {
+    width = innerWidth; height = innerHeight;
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     tall = camera.aspect < .9;
@@ -185,7 +171,7 @@ void main(){
 
   function go(to, instant) {
     queue = null;
-    if (instant || calm) {
+    if (instant || still.matches) {
       place = to;
       land();
       return 0;
@@ -223,10 +209,10 @@ void main(){
   const turns = [new THREE.Euler(-.42, -.45, .06), new THREE.Euler(.3, -.5, .04), new THREE.Euler(.12, -.8, .05)];
   const target = new THREE.Quaternion(), wanted = new THREE.Euler();
   function turnCraft(delta, snap) {
-    if (instrument < 0) wanted.set(.34, -.52 + (calm ? 0 : Math.sin(clock * .13) * .24), .2);
+    if (instrument < 0) wanted.set(.34, -.52 + (still.matches ? 0 : Math.sin(clock * .13) * .24), .2);
     else wanted.copy(turns[instrument]);
     target.copy(poses.satellite.q).multiply(new THREE.Quaternion().setFromEuler(wanted));
-    craft.quaternion.slerp(target, snap || calm ? 1 : 1 - Math.exp(-delta * 3.2));
+    craft.quaternion.slerp(target, snap || still.matches ? 1 : 1 - Math.exp(-delta * 3.2));
   }
 
   function draw() {
@@ -240,36 +226,31 @@ void main(){
     camera.updateProjectionMatrix();
     stars.position.copy(camera.position);
     city.visible = reach < 90;
-    if (groundMesh) groundMesh.visible = shared.descent.value > 0;
+    groundMesh.visible = shared.descent.value > 0;
     // Lamps past this share are drawn at no size by the shader; a little spare because the order is random
-    if (streets) streets.geometry.setDrawRange(0, Math.ceil(streets.geometry.attributes.position.count * Math.min(1, shared.share.value * 1.15 + .01)));
+    geometry.setDrawRange(0, Math.ceil(geometry.attributes.position.count * Math.min(1, shared.share.value * 1.15 + .01)));
     // Close in, the flat faces of the globe would poke through the streets
-    for (const { material } of city.children) material.depthTest = shared.descent.value === 0;
+    for (const { material } of [groundMesh, streets, cars]) material.depthTest = shared.descent.value === 0;
     craft.visible = camera.position.distanceTo(craft.position) < 60;
     renderer.render(scene, camera);
-    onFrame({
-      points: Object.fromEntries(Object.keys(anchors).map((name) => [name, project(anchors[name])])),
-      ring: project(craft.localToWorld(craft.userData.instruments[Math.max(0, instrument)].clone())),
-      radius: { satellite: 2.4 * craft.scale.x / 9 * shared.focal.value * .8, mars: mars.scale.x / 400 * shared.focal.value * 1.05 },
-      flying: flight !== null,
-    });
+    onFrame(project, flight !== null);
   }
 
-  function project(point) {
-    const p = point.clone().project(camera);
+  function project(name, offset) {
+    const p = (offset ?? anchors[name]).clone().project(camera);
     return { x: (p.x + 1) / 2 * width, y: (1 - p.y) / 2 * height, ahead: p.z < 1 };
   }
 
   function frame(now) {
     if (!running) return;
     requestAnimationFrame(frame);
-    if (!flight && now - last < 32) return; // idle at 30 fps
+    if (document.hidden || (!flight && now - last < 32)) return; // idle at 30 fps
     const delta = Math.min(.1, (now - last) / 1000);
     last = now;
-    if (!calm) clock += delta;
+    if (!still.matches) clock += delta;
     if (flight) step(now);
     turnCraft(delta);
-    if (shared.descent.value > 0) moveCars?.(clock);
+    if (shared.descent.value > 0) moveCars(clock);
     draw();
     if (covered && !flight) running = false;
   }
@@ -280,20 +261,25 @@ void main(){
     requestAnimationFrame(frame);
   }
 
+  addEventListener('resize', layout);
   layout();
+  moveCars(0);
   turnCraft(0, true);
-  await renderer.compileAsync(scene, camera);
   draw();
-  running = false;
-  wake();
 
   return {
     go,
-    addCity,
-    resize(next) { ({ width, height, calm } = next); layout(); },
     cover(on) { covered = on; if (!on) wake(); },
     // Turn the satellite to show one instrument, or -1 to let it drift
     show(index) { instrument = index; wake(); },
-    parts: { renderer, scene, camera, craft, mars, sun, draw }, // for tools/bake.js
+    instrumentAt: () => project(null, craft.localToWorld(craft.userData.instruments[Math.max(0, instrument)].clone())),
+    // Which clickable body is under a point on screen
+    hit(x, y, names) {
+      return names.find((name) => {
+        const p = project(name);
+        const size = { satellite: 2.4 * craft.scale.x / 9, mars: mars.scale.x / 400 }[name];
+        return p.ahead && Math.hypot(p.x - x, p.y - y) < Math.max(26, (size ?? 0) * shared.focal.value * (name === 'satellite' ? .8 : 1.05));
+      });
+    },
   };
 }

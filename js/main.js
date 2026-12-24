@@ -15,7 +15,7 @@ const space = $('space'), up = $('up'), ring = $('ring'), demo = $('demo'), demo
 
 const list = document.querySelector('#builds .list'), close = document.querySelector('.close');
 
-let scene = null, seen = null, current = null, opened = null, instrument = -1, showing = 0, turn = 0;
+let scene = null, current = null, opened = null, instrument = -1, showing = 0;
 const inScene = () => root.classList.contains('scene');
 $('email').href = `mailto:${EMAIL}`;
 
@@ -84,7 +84,6 @@ function route(first) {
   }
   if (!moved) return;
   clearTimeout(showing);
-  turn++;
   for (const box of section.querySelectorAll('.text, .split, .list')) box.scrollTop = 0;
   if (first) {
     scene?.go(place, true);
@@ -98,13 +97,8 @@ function route(first) {
     showing = setTimeout(() => { scene.go(place, true); space.style.opacity = 1; reveal(section, true); }, 100);
     return;
   }
-  if (!scene) return reveal(section, true);
-  scene.go(place); // answers with the length of the flight, see arrive()
-}
-
-// The text comes in while the camera is still settling
-function arrive({ seconds, turn: asked }) {
-  if (asked === turn && !$(current).classList.contains('on')) showing = setTimeout(() => reveal($(current), true), seconds * 620);
+  const seconds = scene?.go(place) ?? 0;
+  showing = setTimeout(() => reveal(section, true), seconds * 620);
 }
 
 function pick(index) {
@@ -117,30 +111,28 @@ for (const b of document.querySelectorAll('[data-instrument]')) b.addEventListen
 
 // Keep the place links on their objects
 const spots = [...document.querySelectorAll('.spot')];
-function follow(frame) {
-  seen = frame;
-  document.body.classList.toggle('flying', frame.flying);
+function follow(project, flying) {
+  document.body.classList.toggle('flying', !!flying);
   for (const spot of spots) {
     if (spot.closest('section').dataset.place !== current) continue;
-    const p = frame.points[spot.dataset.spot];
+    const p = project(spot.dataset.spot);
     const half = spot.offsetWidth / 2 + 12;
     const x = Math.min(innerWidth - half, Math.max(half, p.x));
     spot.style.transform = `translate(${x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
     spot.style.setProperty('--lead', `${(p.x - x).toFixed(1)}px`); // the line stays on the place when the label can't
   }
-  ring.hidden = !(current === 'satellite' && instrument >= 0 && !frame.flying);
+  ring.hidden = !(current === 'satellite' && instrument >= 0 && !flying);
   if (!ring.hidden) {
-    ring.style.transform = `translate(${frame.ring.x.toFixed(1)}px, ${frame.ring.y.toFixed(1)}px)`;
+    const p = scene.instrumentAt();
+    ring.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
   }
 }
 
 // The objects themselves are links too
 const under = (event) => {
   const here = spots.filter((s) => s.closest('section').dataset.place === current);
-  return seen && here.find((s) => {
-    const p = seen.points[s.dataset.spot];
-    return p.ahead && Math.hypot(p.x - event.clientX, p.y - event.clientY) < Math.max(26, seen.radius[s.dataset.spot] ?? 0);
-  });
+  const name = scene?.hit(event.clientX, event.clientY, here.map((s) => s.dataset.spot));
+  return here.find((s) => s.dataset.spot === name);
 };
 space.addEventListener('click', (event) => under(event)?.click());
 space.addEventListener('pointermove', (event) => {
@@ -174,44 +166,21 @@ route(true);
 for (const slug in builds) builds[slug].href = `#builds/${slug}`;
 root.dataset.live = '1';
 
-if (inScene()) startScene();
-
-function startScene() {
-  const view = () => ({ width: innerWidth, height: innerHeight, ratio: devicePixelRatio, calm: still.matches });
-  // No 3D: fall back to the plain page with everything on it
-  const fail = (reason) => {
-    console.warn('3D scene unavailable', reason);
-    worker?.terminate();
-    scene = null;
+if (inScene()) {
+  try {
+    const { createScene } = await import('./scene.js');
+    scene = await createScene(space, { onFrame: follow });
+    scene.go(current, true);
+    scene.cover(current === 'builds');
+    scene.show(instrument);
+    space.classList.add('ready');
+    root.dataset.ready = '1';
+  } catch (error) {
+    // No 3D: fall back to the plain page with everything on it
+    console.warn('3D scene unavailable', error);
     root.classList.remove('scene');
     up.hidden = true;
     route();
     plainPage();
-  };
-  let worker;
-  try {
-    worker = new Worker(new URL('scene-worker.js', import.meta.url), { type: 'module' });
-    const canvas = space.transferControlToOffscreen(), started = view();
-    worker.postMessage({ canvas, view: started }, [canvas]);
-    worker.onerror = (event) => fail(event.message);
-    worker.onmessage = ({ data }) => {
-      if (data.failed) return fail(data.failed);
-      if (data.frame) return follow(data.frame);
-      if ('seconds' in data) return arrive(data);
-      if (data.city) return void (root.dataset.city = '1');
-      const send = (call) => (value, more) => worker.postMessage({ call, value, more, turn });
-      scene = Object.fromEntries(['go', 'cover', 'show', 'resize'].map((call) => [call, send(call)]));
-      const resize = () => scene?.resize(view());
-      addEventListener('resize', resize);
-      still.addEventListener('change', resize);
-      if (innerWidth !== started.width || innerHeight !== started.height) resize();
-      scene.go(current, true);
-      scene.cover(current === 'builds');
-      scene.show(instrument);
-      space.classList.add('ready');
-      root.dataset.ready = '1';
-    };
-  } catch (error) {
-    fail(error);
   }
 }

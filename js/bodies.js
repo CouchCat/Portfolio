@@ -1,6 +1,5 @@
 // The Earth, its air and lights, Mars, the stars and the satellite.
 import * as THREE from '../vendor/three.module.js';
-import { random } from './city.js';
 
 export const R = 100; // Earth radius in scene units
 export const direction = (lat, lon) => {
@@ -17,8 +16,13 @@ float noise(vec3 x){
   return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
+float fbm(vec3 p, int octaves){
+  float a = .5, s = 0.;
+  for (int i = 0; i < octaves; i++) { s += a * noise(p); p = p.yzx * 2.03 + 11.7; a *= .5; }
+  return s;
+}
+float grain(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453) - .5; }
 `;
-const grain = 'float grain(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453) - .5; }\n';
 
 const air = /* glsl */`
 // Colour of the air above a point, given how high the sun stands there.
@@ -31,9 +35,9 @@ vec3 airColor(float sun, float height){
 }
 `;
 
-// Longitude and latitude of a direction as map coordinates. Image files start with the top row.
+// Longitude and latitude of a direction as map coordinates
 const mapAt = /* glsl */`
-vec2 mapAt(vec3 n){ return vec2(atan(-n.z, n.x) / 6.2831853 + .5, .5 - asin(clamp(n.y, -1., 1.)) / 3.14159265); }
+vec2 mapAt(vec3 n){ return vec2(atan(-n.z, n.x) / 6.2831853 + .5, asin(clamp(n.y, -1., 1.)) / 3.14159265 + .5); }
 `;
 
 const clouds = /* glsl */`
@@ -44,6 +48,61 @@ float cloudCover(vec3 n){
   return texture2D(cloudMap, mapAt(vec3(n.x * cos(t) - n.z * sin(t), n.y, n.x * sin(t) + n.z * cos(t)))).r;
 }
 `;
+
+// Runs `float value(vec3 p)` once for every direction and keeps the answers in a map, instead of for every pixel of every frame.
+async function paintMap(renderer, type, value) {
+  const target = new THREE.WebGLRenderTarget(4096, 2048, { format: THREE.RedFormat, type, depthBuffer: false, wrapS: THREE.RepeatWrapping });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 at; void main(){ at = position.xy; gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: /* glsl */`
+varying vec2 at;
+${noise}${value}
+void main(){
+  float lon = at.x * 3.14159265, lat = at.y * 1.57079633;
+  gl_FragColor = vec4(value(vec3(cos(lat) * cos(lon), sin(lat), -cos(lat) * sin(lon))));
+}` }));
+  quad.frustumCulled = false;
+  const camera = new THREE.Camera();
+  renderer.setRenderTarget(target);
+  const compiled = renderer.compileAsync(quad, camera);
+  renderer.setRenderTarget(null);
+  await compiled;
+  renderer.setRenderTarget(target);
+  renderer.render(quad, camera);
+  renderer.setRenderTarget(null);
+  quad.geometry.dispose();
+  quad.material.dispose();
+  return target.texture;
+}
+
+export const paintClouds = (renderer) => paintMap(renderer, THREE.UnsignedByteType, /* glsl */`
+float value(vec3 p){
+  vec3 q = p * 5.; q.y *= 1.7;
+  vec3 warp = vec3(fbm(q + 3.1, 3), fbm(q + 17.7, 3), fbm(q + 41.3, 3)) - .45;
+  float broad = fbm(p * 3.2 + warp * 1.6 + 5., 3);
+  float fine = fbm(p * 21. + warp * 7., 6);
+  return smoothstep(.5, .86, broad * .75 + fine * .62);
+}`);
+
+// The height of the Martian ground
+export const paintRelief = (renderer) => paintMap(renderer, THREE.HalfFloatType, /* glsl */`
+float crater(vec3 n, vec3 c, float r){
+  float d = distance(n, normalize(c)) / r;
+  return smoothstep(1.35, 1., d) * smoothstep(.72, 1., d) * .55 - smoothstep(.95, .35, d) * .5;
+}
+float value(vec3 n){
+  float h = fbm(n * 7. + fbm(n * 3., 3) * 1.4, 7) * 1.5;
+  h += crater(n, vec3(.35, -.32, .88), .15) + crater(n, vec3(-.28, .3, .9), .085) + crater(n, vec3(.62, .22, .74), .07);
+  h += crater(n, vec3(-.55, -.42, .72), .11) + crater(n, vec3(.05, -.62, .78), .06) + crater(n, vec3(.1, .52, .85), .05);
+  vec3 cell = floor(n * 11.), f = fract(n * 11.);
+  vec3 o = vec3(hash(cell), hash(cell + 7.), hash(cell + 13.)) * .5 + .25;
+  float d = distance(f, o) / (.1 + .16 * hash(cell + 29.));
+  h += (smoothstep(1.35, 1., d) * smoothstep(.7, 1., d) * .3 - smoothstep(.95, .3, d) * .25) * step(.55, hash(cell + 3.));
+  float canyon = abs(n.y + .1 + .05 * sin(n.x * 7.) + (fbm(n * 9., 4) - .5) * .12);
+  h -= smoothstep(.035, 0., canyon) * smoothstep(.62, .3, abs(n.x + .08)) * step(0., n.z) * .95;
+  return h;
+}`);
 
 const globe = /* glsl */`
 varying vec3 vPosition;
@@ -57,10 +116,10 @@ export function makeEarth(sun, shared, maps) {
     fragmentShader: /* glsl */`
 uniform sampler2D dayMap, nightMap; uniform vec3 sun, dc; uniform float descent;
 varying vec3 vPosition;
-${noise}${grain}${air}${clouds}
+${noise}${air}${clouds}
 void main(){
   vec3 n = normalize(vPosition), v = normalize(cameraPosition - vPosition);
-  vec2 uv = mapAt(n);
+  vec2 uv = mapAt(n); uv.y = 1. - uv.y; // the photos are stored top row first
   vec3 land = texture2D(dayMap, uv).rgb, dark = texture2D(nightMap, uv).rgb;
   float up = dot(n, sun);
   float day = smoothstep(-.09, .3, up), away = distance(n, dc);
@@ -88,7 +147,7 @@ void main(){
     uniforms, vertexShader: globe, side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     fragmentShader: /* glsl */`
 uniform vec3 sun; uniform float descent; varying vec3 vPosition;
-${grain}${air}
+${noise}${air}
 void main(){
   vec3 d = normalize(vPosition - cameraPosition);
   float along = -dot(cameraPosition, d);
@@ -106,10 +165,11 @@ void main(){
 export function makeLights(image, shared) {
   const west = -104, east = -60, south = 17, north = 53, scale = 4096 / 360;
   const w = Math.round((east - west) * scale), h = Math.round((north - south) * scale);
-  const g = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true });
+  const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const g = canvas.getContext('2d', { willReadFrequently: true });
   g.drawImage(image, (west + 180) * scale, (90 - north) * scale, w, h, 0, 0, w, h);
   const data = g.getImageData(0, 0, w, h).data;
-  const position = [], light = [], rand = random(7);
+  const position = [], light = [];
   const dc = direction(DC.lat, DC.lon);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -118,11 +178,11 @@ export function makeLights(image, shared) {
       if (l < .02) continue;
       const lat = north - (y + .5) / scale, lon = west + (x + .5) / scale;
       const near = Math.max(0, 1 - direction(lat, lon).distanceTo(dc) / .06);
-      const n = l * (2.6 + near * 10) + rand();
+      const n = l * (2.6 + near * 10) + Math.random();
       for (let k = 1; k < n; k++) {
-        const p = direction(lat + (rand() - .5) * 1.7 / scale, lon + (rand() - .5) * 1.7 / scale).multiplyScalar(R + .012);
+        const p = direction(lat + (Math.random() - .5) * 1.7 / scale, lon + (Math.random() - .5) * 1.7 / scale).multiplyScalar(R + .012);
         position.push(p.x, p.y, p.z);
-        light.push((.25 + l * 1.1) * (.35 + rand() ** 3 * 1.5), rand());
+        light.push((.25 + l * 1.1) * (.35 + Math.random() ** 3 * 1.5), Math.random());
       }
     }
   }
@@ -133,7 +193,7 @@ export function makeLights(image, shared) {
     uniforms: { ...shared, dc: { value: dc } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */`
 attribute vec2 light; uniform float pixel, descent; uniform vec3 dc; varying vec4 vColor;
-${clouds}
+${noise}${clouds}
 void main(){
   vec3 n = normalize(position), v = normalize(cameraPosition - position);
   float away = distance(n, dc), cover = cloudCover(n) * (1. - .93 * smoothstep(.2, .05, away)) * (1. - descent);
@@ -166,11 +226,11 @@ void main(){
 }));
 
 export function makeStars() {
-  const position = [], color = [], size = [], rand = random(11);
+  const position = [], color = [], size = [];
   for (let i = 0; i < 15000; i++) {
-    const z = rand() * 2 - 1, a = rand() * 6.283, r = Math.sqrt(1 - z * z);
+    const z = Math.random() * 2 - 1, a = Math.random() * 6.283, r = Math.sqrt(1 - z * z);
     position.push(r * Math.cos(a) * 2500, z * 2500, r * Math.sin(a) * 2500);
-    const b = Math.min(1, .17 + .05 / (rand() + .02)), t = rand();
+    const b = Math.min(1, .17 + .05 / (Math.random() + .02)), t = Math.random();
     const c = t < .16 ? [1, .82, .64] : t < .36 ? [.72, .82, 1] : [1, .98, .95];
     color.push(...c.map((x) => x * b));
     size.push(1.25 + b * 1.6);
@@ -191,22 +251,33 @@ void main(){ vColor = color * (1. - descent * .7); gl_PointSize = size * pixel; 
   };
 }
 
-// The ground and the sunlight on it are in the map, see tools/bake.js
-export const makeMars = (sun, map) => new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), new THREE.ShaderMaterial({
-  uniforms: { map: { value: map }, sun: { value: sun } },
+export const makeMars = (sun, relief) => new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), new THREE.ShaderMaterial({
+  uniforms: { sun: { value: sun }, reliefMap: { value: relief } },
   vertexShader: `varying vec3 vPosition, vNormalW, vWorld; void main(){ vPosition = position; vNormalW = mat3(modelMatrix) * position; vec4 w = modelMatrix * vec4(position, 1.); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: /* glsl */`
-uniform sampler2D map; uniform vec3 sun; varying vec3 vPosition, vNormalW, vWorld;
-${grain}${mapAt}
+uniform vec3 sun; uniform sampler2D reliefMap; varying vec3 vPosition, vNormalW, vWorld;
+${noise}${mapAt}
+float relief(vec3 n){ return texture2D(reliefMap, mapAt(normalize(n))).r; }
 void main(){
-  vec3 w = normalize(vNormalW), v = normalize(cameraPosition - vWorld);
+  vec3 n = normalize(vPosition), w = normalize(vNormalW), v = normalize(cameraPosition - vWorld);
+  float h = relief(n), e = .006;
+  vec3 slope = vec3(relief(n + vec3(e,0,0)), relief(n + vec3(0,e,0)), relief(n + vec3(0,0,e))) - h;
+  vec3 bent = normalize(w - (slope - n * dot(slope, n)) / e * .036);
+  float broad = fbm(n * 1.9 + fbm(n * 4., 4) * .9 + 2.3, 5);
+  float fine = fbm(n * 26., 4);
+  vec3 c = mix(vec3(.46, .125, .075), vec3(.15, .05, .045), smoothstep(.44, .62, broad + (fine - .5) * .22));
+  c = mix(c, vec3(.56, .2, .125), smoothstep(.5, .3, broad) * .55) * (.72 + .5 * fine);
+  float ice = smoothstep(.865, .9, n.y + (fbm(n * 12., 4) - .5) * .11);
+  c = mix(c, vec3(.86, .82, .78), ice);
+  float light = max(dot(bent, sun), 0.) * smoothstep(-.12, .22, dot(w, sun));
+  c = c * (light * 1.4 + .022);
   float rim = pow(1. - max(dot(w, v), 0.), 4.);
-  vec3 c = texture2D(map, mapAt(normalize(vPosition))).rgb + vec3(.5, .17, .11) * rim * .35 * smoothstep(-.1, .5, dot(w, sun));
+  c += vec3(.5, .17, .11) * rim * .35 * smoothstep(-.1, .5, dot(w, sun));
   gl_FragColor = vec4(c + grain(gl_FragCoord.xy) / 255., 1.);
 }` }));
 
 function drawn(w, h, paint, color = true) {
-  const canvas = new OffscreenCanvas(w, h);
+  const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
   paint(canvas.getContext('2d'), w, h);
   const texture = new THREE.CanvasTexture(canvas);
   if (color) texture.colorSpace = THREE.SRGBColorSpace;
@@ -216,7 +287,7 @@ function drawn(w, h, paint, color = true) {
 
 // About 5 units across the panels. Instruments sit on +Z, the reflector hangs below.
 export function makeSatellite() {
-  const craft = new THREE.Group(), rand = random(23);
+  const craft = new THREE.Group();
   const add = (geometry, material, x = 0, y = 0, z = 0, parent = craft) => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(x, y, z);
@@ -228,7 +299,7 @@ export function makeSatellite() {
     g.fillRect(0, 0, w, h);
     const nx = 14, ny = 6, cw = w / nx, ch = h / ny;
     for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
-      g.fillStyle = `hsl(${219 + rand() * 8} ${62 + rand() * 10}% ${22 + rand() * 6}%)`;
+      g.fillStyle = `hsl(${219 + Math.random() * 8} ${62 + Math.random() * 10}% ${22 + Math.random() * 6}%)`;
       g.beginPath();
       g.roundRect(i * cw + 2, j * ch + 2, cw - 4, ch - 4, 9);
       g.fill();
@@ -242,10 +313,10 @@ export function makeSatellite() {
     g.fillStyle = '#808080';
     g.fillRect(0, 0, w, h);
     for (let i = 0; i < 700; i++) {
-      const x = rand() * w, y = rand() * h, s = 14 + rand() * 46, l = 80 + rand() * 110 | 0;
+      const x = Math.random() * w, y = Math.random() * h, s = 14 + Math.random() * 46, l = 80 + Math.random() * 110 | 0;
       g.fillStyle = `rgba(${l},${l},${l},.45)`;
       g.beginPath();
-      for (let k = 0; k < 4; k++) g.lineTo(x + (rand() - .5) * s * 2, y + (rand() - .5) * s * 2);
+      for (let k = 0; k < 4; k++) g.lineTo(x + (Math.random() - .5) * s * 2, y + (Math.random() - .5) * s * 2);
       g.fill();
     }
   }, false);

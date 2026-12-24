@@ -4,7 +4,7 @@ import * as THREE from '../vendor/three.module.js';
 
 const EARTH_KM = 6371;
 
-// Building the scene takes a while. Calling this between steps lets the scene keep moving.
+// Building the scene takes a while. Calling this between steps lets the page answer clicks and scrolls.
 let resumed = 0;
 export async function breathe() {
   if (performance.now() - resumed < 12) return;
@@ -12,8 +12,7 @@ export async function breathe() {
   resumed = performance.now();
 }
 
-// The same numbers every time, so the still picture of the home view matches the live scene
-export function random(seed) {
+function random(seed) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -205,7 +204,7 @@ async function paintGround(position, light) {
   const span = 88, size = 2048;
   const at = (x, y) => [(x / span + .5) * size, (.5 - y / span) * size];
   const paper = () => {
-    const canvas = new OffscreenCanvas(size, size);
+    const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size });
     const g = canvas.getContext('2d');
     g.fillStyle = '#000';
     g.fillRect(0, 0, size, size);
