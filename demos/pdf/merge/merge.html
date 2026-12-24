@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>Combine PDFs</title>
+  <link rel="stylesheet" href="merge.css" />
+</head>
+<body>
+  <main>
+    <h1>Combine PDFs and images</h1>
+    <p class="sub">Files stay in your browser. Drag rows to change the order. Leave "Pages" empty to use every page.</p>
+
+    <label id="drop" tabindex="0">
+      <input type="file" id="picker" accept="application/pdf,.pdf,image/png,image/jpeg" multiple hidden />
+      <strong>Drop files here</strong> or click to choose (PDF, PNG, JPG)
+    </label>
+
+    <ol id="list"></ol>
+
+    <div class="row">
+      <label>File name <input id="name" value="combined.pdf" /></label>
+    </div>
+    <div class="row buttons">
+      <button id="open" class="primary" disabled>Combine and open in editor</button>
+      <button id="save" disabled>Combine and download</button>
+      <span id="status" role="status"></span>
+    </div>
+  </main>
+  <script src="../helium/pdf-lib.min.js"></script>
+  <script src="merge.js"></script>
+</body>
+</html>

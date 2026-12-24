@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Harvest Grove · Pixel Garden</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>PIXEL GARDEN</h1>
+    <p class="sample">Sample data. The schoolwork here is made up.</p>
+    <nav>
+      <a href="index.html">GARDEN</a>
+      <a href="almanac.html">ALMANAC</a>
+      <a href="log.html" class="active">HARVEST LOG</a>
+    </nav>
+  </header>
+
+  <main class="grove-layout">
+    <section class="panel grove-panel">
+      <div class="grove-bar">
+        <div>
+          <h2>HARVEST GROVE</h2>
+          <p class="grove-sub" id="grove-sub"></p>
+        </div>
+        <div class="grove-tools">
+          <select id="year" aria-label="School year"></select>
+          <select id="month" aria-label="Month"></select>
+          <button class="pixel-btn small-btn" id="open-stats" type="button">STATS</button>
+        </div>
+      </div>
+      <div class="grove-frame" id="grove-frame">
+        <canvas id="grove" width="320" height="260"></canvas>
+        <div id="month-tags" class="month-tags"></div>
+        <div id="grove-empty" class="empty-hint hidden">Nothing harvested yet this year. When you finish an assignment, press DONE! HARVEST in your garden and it blooms here for good.</div>
+      </div>
+    </section>
+  </main>
+
+  <div id="tip" class="tip hidden"></div>
+
+  <div id="stats-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="stats-title">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2 id="stats-title">STATS</h2>
+        <button class="pixel-btn small-btn" id="close-stats" type="button">CLOSE</button>
+      </div>
+
+      <section class="panel">
+        <div class="stats" id="stats"></div>
+      </section>
+
+      <section class="panel">
+        <h2>EVERY DAY OF THE YEAR</h2>
+        <div id="heat" class="heat"></div>
+        <p class="small muted">Green squares are days you harvested something (brighter means more). Red squares are days a plant exploded.</p>
+      </section>
+
+      <section class="panel">
+        <h2>HARVESTS BY MONTH</h2>
+        <div id="months" class="months"></div>
+        <p class="small muted">Green is on time, red is turned in late.</p>
+      </section>
+
+      <section class="panel">
+        <h2>COLLECTION</h2>
+        <div id="shelf" class="shelf"></div>
+      </section>
+
+      <section class="panel">
+        <h2>LOG</h2>
+        <div class="table-wrap">
+          <table class="log">
+            <thead><tr><th></th><th>WHEN</th><th>ASSIGNMENT</th><th>CLASS</th><th>WAS DUE</th><th>RESULT</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>BACKUP</h2>
+        <p class="small">This sample garden resets when you close the tab. Download a copy to keep it, and load it here later.</p>
+        <button class="pixel-btn" id="export">DOWNLOAD BACKUP</button>
+        <label class="pixel-btn file-btn">LOAD BACKUP<input id="import" type="file" accept=".json,application/json" hidden></label>
+        <p id="backup-status" class="status"></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="js/sprites.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/sample.js"></script>
+  <script src="js/scene.js"></script>
+  <script src="js/folk.js"></script>
+  <script src="js/grove.js"></script>
+  <script src="js/log.js"></script>
+</body>
+</html>

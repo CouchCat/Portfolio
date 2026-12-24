@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pixel Garden</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>PIXEL GARDEN</h1>
+    <p class="sample">Sample data. The schoolwork here is made up.</p>
+    <nav>
+      <a href="index.html" class="active">GARDEN</a>
+      <a href="almanac.html">ALMANAC</a>
+      <a href="log.html">HARVEST LOG <span class="badge" id="basket">0</span></a>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <section class="garden-wrap panel">
+      <div class="chips" id="chips"></div>
+      <div class="garden-frame"><canvas id="garden" width="286" height="194"></canvas></div>
+      <div id="mail-dash" class="mail-dash hidden" role="dialog" aria-label="Mailbag">
+        <div class="dash-head">
+          <div>
+            <h2>MAILBAG</h2>
+            <p id="dash-sub" class="dash-sub"></p>
+          </div>
+          <button class="pixel-btn small-btn" id="dash-close" type="button">BACK TO GARDEN</button>
+        </div>
+        <p class="dash-note">Every test, trip and other calendar event. The pigeon drops a letter for each one, and unopened letters pile up in the meadow.</p>
+        <div id="dash-cards"></div>
+      </div>
+      <div id="empty-hint" class="empty-hint hidden">Your garden is empty. Plant an assignment by hand and it gets its own bed.</div>
+      <p class="legend">Each bed is one assignment. A seed goes in 14 days before the due date, and the bed fills in until it blooms on the day it is due. A flashing sign means it is due within 24 hours. Miss the deadline and the bed explodes.</p>
+      <p id="status" class="status"></p>
+    </section>
+
+    <aside class="side">
+      <section class="panel">
+        <h2 id="info-title">PLANT</h2>
+        <div id="info"></div>
+      </section>
+
+      <section class="panel">
+        <h2>PLANT BY HAND</h2>
+        <form id="manual-form" class="manual">
+          <input id="m-title" placeholder="Assignment name" required>
+          <input id="m-course" placeholder="Class (optional)">
+          <input id="m-due" type="datetime-local" required>
+          <button class="pixel-btn" type="submit">PLANT</button>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2>UP NEXT</h2>
+        <ul id="upcoming" class="plant-list"></ul>
+      </section>
+    </aside>
+  </main>
+
+  <div id="tip" class="tip hidden"></div>
+
+  <script src="js/sprites.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/sample.js"></script>
+  <script src="js/scene.js"></script>
+  <script src="js/folk.js"></script>
+  <script src="js/letters.js"></script>
+  <script src="js/cutscene.js"></script>
+  <script src="js/garden.js"></script>
+</body>
+</html>

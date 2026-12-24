@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Michael Rendak</title>
+<meta name="description" content="Michael Rendak builds software and works on aerospace projects. Student at Thomas Jefferson High School, class of 2027.">
+<meta name="theme-color" content="#010204">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css">
+<script>
+// One place at a time only when the 3D scene can run. Otherwise the page stays a plain readable document.
+const root = document.documentElement;
+try { if (document.createElement('canvas').getContext('webgl2')) root.classList.add('scene', location.hash ? 'deep' : 'top'); } catch {}
+function plainPage() {
+  root.classList.remove('scene');
+  for (const s of document.querySelectorAll('[inert]')) s.inert = false;
+  document.getElementById(location.hash.slice(1).split('/')[0])?.scrollIntoView();
+}
+// main.js missing, or stopped by an error before the page was usable
+addEventListener('error', (event) => { if (!root.dataset.live && (event.message || event.target.type === 'module')) plainPage(); }, true);
+</script>
+<link rel="modulepreload" href="js/wing.js">
+<script type="module" src="js/main.js"></script>
+<link rel="modulepreload" fetchpriority="low" href="js/scene.js">
+<link rel="modulepreload" fetchpriority="low" href="vendor/three.module.js">
+<link rel="modulepreload" fetchpriority="low" href="vendor/three.core.js">
+</head>
+<body>
+<canvas id="space" aria-hidden="true"></canvas>
+<div class="shade" aria-hidden="true"></div>
+
+<main>
+<section id="home" data-place="home">
+  <div class="intro">
+    <h1>Michael Rendak</h1>
+    <p>I build software and work on aerospace projects: flapping wing research with a professor at GWU, and two NASA student mission teams. I'm a student at Thomas Jefferson High School, class of 2027.</p>
+    <p class="actions"><a class="button" href="#builds">Try a build</a> <a class="link" href="#contact">Contact</a></p>
+  </div>
+  <nav class="spots" aria-label="Places">
+    <a class="spot" data-spot="satellite" href="#satellite">Satellite missions</a>
+    <a class="spot" data-spot="mars" href="#mars">Mars mission</a>
+    <a class="spot" data-spot="area" href="#city">Washington, DC: research and builds</a>
+  </nav>
+</section>
+
+<section id="satellite" data-place="satellite" data-up="" data-up-name="Back to orbit">
+  <div class="text">
+    <h2 tabindex="-1">Coral Sentinel</h2>
+    <p>A satellite mission I proposed for Virginia Space Coast Scholars in 2025. It has not been built or flown.</p>
+    <p>180 kg, in low Earth orbit for five years. It would find coral bleaching early and track how reefs recover.</p>
+    <div class="instruments">
+      <div>
+        <button type="button" data-instrument="0" aria-pressed="false">Microwave radiometer</button>
+        <p>Reads sea surface temperature through cloud, since warm water is what starts bleaching.</p>
+      </div>
+      <div>
+        <button type="button" data-instrument="1" aria-pressed="false">Spectrometer</button>
+        <p>Splits reflected light into narrow color bands to tell healthy coral from bleached coral and algae.</p>
+      </div>
+      <div>
+        <button type="button" data-instrument="2" aria-pressed="false">High-resolution camera</button>
+        <p>Photographs the same reefs on repeat passes so changes can be compared over time.</p>
+      </div>
+    </div>
+    <h2>NASA Wallops, summer 2025</h2>
+    <p>I was payload specialist on a SmallSat team of seven. We designed a mission concept and pitched it to NASA employees.</p>
+  </div>
+</section>
+
+<section id="mars" data-place="mars" data-up="" data-up-name="Back to orbit">
+  <div class="text">
+    <h2 tabindex="-1">Mars mission at NASA Langley</h2>
+    <p>Virginia Aerospace Science and Technology Scholars, August 2026. I was Internal Systems Manager on a team of 11.</p>
+    <p>I led the talks over our budget shortfall. We cut the experimental drone.</p>
+  </div>
+</section>
+
+<section id="city" data-place="city" data-up="" data-up-name="Back to orbit">
+  <h2 class="quiet" tabindex="-1">Washington, DC area</h2>
+  <nav class="spots" aria-label="Places in the Washington area">
+    <a class="spot" data-spot="dc" href="#dc">Washington, DC: research</a>
+    <a class="spot" data-spot="arlington" href="#builds">Arlington: software</a>
+    <a class="spot" data-spot="gym" href="#gym">Gym: rotation tracker</a>
+  </nav>
+</section>
+
+<section id="dc" data-place="dc" data-up="city" data-up-name="Back to the city">
+  <div class="text wide">
+    <h2 tabindex="-1">Flapping wing research</h2>
+    <p>I'm working with a professor at GWU on how wing stiffness changes lift and drag. The wings are resin, cast in 3D-printed molds. No results yet.</p>
+    <div class="figures">
+      <figure>
+        <img src="assets/mold-a.svg" width="925" height="379" alt="Line drawing of a wing mold in four views: top, front, side and isometric. It is a rectangular block with a shallow wing-shaped tray, raised ridges and four corner holes.">
+        <figcaption>Mold A, one of my CAD drawings</figcaption>
+      </figure>
+      <figure class="wing">
+        <canvas id="wing" width="640" height="300" role="img" aria-label="A wing flapping. The more flexible it is, the more it bends."></canvas>
+        <label><span>Flexible</span><input id="stiffness" type="range" min="0" max="100" value="25" aria-label="Wing stiffness, from flexible to stiff"><span>Stiff</span></label>
+        <figcaption>Illustration, not test data</figcaption>
+      </figure>
+    </div>
+    <h2>Teen Summer Program at the World Bank, IMF and IDB</h2>
+    <p>June to July 2026. I was picked from more than 250 applicants, and won the Young Economist Academy.</p>
+  </div>
+</section>
+
+<section id="builds" data-place="builds" data-up="city" data-up-name="Back to the city">
+  <div class="split">
+    <div class="list">
+      <h2 tabindex="-1">Builds</h2>
+      <ul>
+        <li><a href="demos/zetamac/index.html">Zetamac tracker</a><p>Chrome extension that logs every arithmetic problem and shows where I'm slow.</p></li>
+        <li><a href="demos/pdf/index.html">PDF editor</a><p>Browser extension built on Mozilla's pdf.js viewer. I added tools to split, rotate, number and watermark pages.</p></li>
+        <li><a href="demos/newtab/index.html">New tab dashboard</a><p>Chrome extension with a movable calendar, tasks and notes.</p></li>
+        <li><a href="demos/garden/index.html">Assignment garden</a><p>Each assignment is a plant that blooms on its due date. Miss the deadline and the bed explodes.</p></li>
+        <li><a href="demos/buddy/index.html">Desktop buddy</a><p>Rust desktop pet. Idle, it uses about 0.03% of one CPU core and 2.4 MB of memory.</p></li>
+        <li><a href="demos/awake/index.html">Awake</a><p>122-line Rust tray app that keeps a computer from sleeping.</p></li>
+      </ul>
+    </div>
+    <div class="demo" id="demo" hidden>
+      <div class="bar"><strong id="demo-name"></strong><a class="link" id="demo-full" href="#builds" target="_blank" rel="noopener">Open full page</a><a class="link close" href="#builds">Close</a></div>
+      <iframe id="demo-frame" title="Demo"></iframe>
+    </div>
+  </div>
+</section>
+
+<section id="gym" data-place="gym" data-up="city" data-up-name="Back to the city">
+  <div class="split">
+    <div class="list">
+      <h2 tabindex="-1">Gym rotations</h2>
+      <p>I'm a Level 9 gymnast in Northern Virginia and train about 20 hours a week. This shows which event is free next.</p>
+      <p>I placed second at Eastern Nationals and have won three state or regional titles.</p>
+      <p>The schedule here is made up.</p>
+    </div>
+    <div class="demo">
+      <div class="bar"><strong>Gym rotations</strong><a class="link" href="demos/gym/index.html" target="_blank" rel="noopener">Open full page</a></div>
+      <iframe id="gym-frame" title="Gym rotations demo"></iframe>
+    </div>
+  </div>
+</section>
+
+<section id="contact" data-place="contact" data-up="" data-up-name="Back to orbit">
+  <div class="text">
+    <h2 tabindex="-1">Contact</h2>
+    <p>For lab places, internships or questions about a build, write to me.</p>
+    <p class="actions"><a class="button" id="email" href="mailto:email@example.com">Email me</a></p>
+  </div>
+</section>
+</main>
+
+<a class="link up" id="up" href="#" hidden><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span></a>
+<span class="ring" id="ring" aria-hidden="true" hidden></span>
+</body>
+</html>

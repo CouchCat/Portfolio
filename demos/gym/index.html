@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gym rotations</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script>
+  try { const t = localStorage.getItem("demo-gym.theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="top">
+  <h1>Gym rotations</h1>
+  <p class="clock" id="clock"></p>
+  <div class="days" id="days" role="group" aria-label="Pick a day"></div>
+  <label class="date"><span class="sr">Any date</span><input type="date" id="fDate" autocomplete="off"></label>
+  <div class="seg" role="group" aria-label="Week override">
+    <button type="button" data-ov="auto">Auto week</button><button type="button" data-ov="1">1</button><button type="button" data-ov="2">2</button>
+  </div>
+  <button type="button" class="lights" id="lights" aria-label="Dark mode"><i></i><span id="lightsText"></span></button>
+</header>
+
+<main id="main" tabindex="-1">
+  <section class="now" aria-label="Now">
+    <p class="now-when" id="nowWhen"></p>
+    <p class="now-what" id="nowWhat"></p>
+    <p class="now-count" id="nowCount"></p>
+    <p class="now-next" id="nowNext"></p>
+    <p class="now-note" id="nowNote" hidden></p>
+    <div class="seg view" role="group" aria-label="Gym map view">
+      <button type="button" data-view="hall">Hall</button><button type="button" data-view="plan">Plan</button>
+    </div>
+    <ul class="key" aria-hidden="true"><li class="k-free">Free</li><li class="k-busy">Other group</li><li class="k-mine">Your group</li></ul>
+  </section>
+
+  <section class="hall" id="hall" aria-label="Gym map">
+    <canvas id="gl" aria-hidden="true"></canvas>
+    <div class="hours" id="hours" aria-hidden="true"></div>
+    <div class="spots" id="spots"></div>
+  </section>
+
+  <section class="rail" aria-label="Your time in the gym">
+    <div class="rail-side">
+      <h2 id="dayTitle"></h2>
+      <p id="dayTag"></p>
+      <label>Here from <input type="time" id="fStart" step="900" autocomplete="off"></label>
+    </div>
+    <div class="track" id="track">
+      <div class="track-bar" id="bar">
+        <ol id="steps"></ol>
+        <div class="shade" id="shadeL"></div><div class="shade" id="shadeR"></div>
+        <div class="grip" id="gripL" role="slider" tabindex="0" aria-label="Arrive"><i></i></div>
+        <div class="grip" id="gripR" role="slider" tabindex="0" aria-label="Leave"><i></i></div>
+        <div class="head" id="head" role="slider" tabindex="0" aria-label="Look at the gym at"><b id="headText"></b></div>
+      </div>
+      <div class="axis" id="axis" aria-hidden="true"></div>
+      <p class="none" id="railNone" hidden></p>
+    </div>
+    <div class="rail-side end">
+      <button type="button" class="btn" id="fFull">Whole practice</button>
+      <button type="button" class="btn go" id="toNow" hidden>Back to now</button>
+      <label>Until <input type="time" id="fEnd" step="900" autocomplete="off"></label>
+    </div>
+  </section>
+
+  <section class="agenda" aria-label="Rotations"><ol id="agenda"></ol></section>
+
+  <section class="open" aria-label="Open events">
+    <div class="open-head"><h2>Open events</h2><p id="counts" aria-live="polite"></p></div>
+    <div class="picks" id="picks" role="group" aria-label="Filter by event"></div>
+    <div class="at">
+      <label><input type="checkbox" id="fOnly"> Only free at</label>
+      <input type="time" id="fAt" step="300" aria-label="Free at this time">
+      <button type="button" class="btn" id="fClear" hidden>Clear</button>
+    </div>
+    <p class="msg" id="msg" aria-live="polite" hidden></p>
+    <ul class="list" id="list"></ul>
+  </section>
+</main>
+<div class="tip" id="tip" hidden></div>
+<script src="three.js"></script>
+<script src="schedule-data.js"></script>
+<script src="logic.js"></script>
+<script src="hall.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

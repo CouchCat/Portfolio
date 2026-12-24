@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Planting Almanac · Pixel Garden</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="almanac-page">
+  <header class="top">
+    <h1>PIXEL GARDEN</h1>
+    <p class="sample">Sample data. The schoolwork here is made up.</p>
+    <nav>
+      <a href="index.html">GARDEN</a>
+      <a href="almanac.html" class="active">ALMANAC</a>
+      <a href="log.html">HARVEST LOG</a>
+    </nav>
+  </header>
+
+  <main class="almanac">
+    <div class="alm-bar">
+      <div>
+        <h2>PLANTING ALMANAC</h2>
+        <p class="alm-sub" id="alm-sub"></p>
+      </div>
+      <div class="alm-nav">
+        <button class="pixel-btn small-btn" id="alm-prev" type="button" aria-label="Previous month">&lt;</button>
+        <span class="alm-month" id="alm-month"></span>
+        <button class="pixel-btn small-btn" id="alm-next" type="button" aria-label="Next month">&gt;</button>
+        <button class="pixel-btn small-btn" id="alm-today" type="button">TODAY</button>
+      </div>
+      <div class="alm-legend">
+        <span class="chip-demo plant">Assignment (plant)</span>
+        <span class="chip-demo letter">Event (letter)</span>
+        <span class="chip-demo letter unread">Unopened letter</span>
+      </div>
+    </div>
+    <div class="alm-grid" id="alm-grid"></div>
+  </main>
+
+  <aside id="alm-detail" class="alm-detail hidden" aria-live="polite"></aside>
+
+  <script src="js/sprites.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/sample.js"></script>
+  <script src="js/letters.js"></script>
+  <script src="js/almanac.js"></script>
+</body>
+</html>

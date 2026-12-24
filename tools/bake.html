@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Make the scene's picture files</title>
+<p>Press these in order. Each one downloads files. Move them to the folders named in <code>tools/bake.js</code> before you press the next.</p>
+<button>Clouds and reflections</button> <button>Mars</button> <button>Still pictures</button>
+<pre></pre>
+<script type="module">
+import { maps, mars, stills } from './bake.js';
+[maps, mars, stills].forEach((make, i) => {
+  document.querySelectorAll('button')[i].onclick = async () => {
+    const { files, report } = await make();
+    for (const [path, blob] of Object.entries(files)) {
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: path.split('/').pop() });
+      a.click();
+      await new Promise((done) => setTimeout(done, 300));
+    }
+    document.querySelector('pre').textContent = JSON.stringify(report ?? 'done', null, 1);
+  };
+});
+</script>
+</html>

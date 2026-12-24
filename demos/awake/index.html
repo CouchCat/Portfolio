@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Awake</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 28px; padding: 32px 20px;
+    background: #0b0e13; color: #eef1f4; font: 17px/1.5 "Segoe UI", system-ui, sans-serif; text-align: center; transition: background-color .2s ease-out; }
+  body.on { background: #2a2417; }
+  h1 { margin: 0; font-size: 32px; line-height: 1.2; font-weight: 600; }
+  button { position: relative; width: 132px; height: 72px; padding: 0; border: 0; border-radius: 36px; background: #4a545f; cursor: pointer;
+    transition: background-color .2s ease-out, transform .14s ease-out; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  button i { position: absolute; top: 7px; left: 7px; width: 58px; height: 58px; border-radius: 50%; background: #fff;
+    transition: transform .2s cubic-bezier(.23, 1, .32, 1); }
+  button[aria-checked="true"] { background: #f2b33d; }
+  button[aria-checked="true"] i { transform: translateX(60px); }
+  button:active { transform: scale(.97); }
+  button:disabled { background: #2b323a; cursor: not-allowed; transform: none; }
+  button:focus-visible { outline: 3px solid #eef1f4; outline-offset: 4px; }
+  p { margin: 0; max-width: 40ch; text-wrap: balance; }
+  #msg { min-height: 3em; }
+  .about { color: #a7b0b9; font-size: 15px; }
+  @media (prefers-reduced-motion: reduce) { body, button, button i { transition: none; } }
+</style>
+</head>
+<body>
+<h1 id="state">Awake: off</h1>
+<button type="button" role="switch" id="switch" aria-checked="false" aria-label="Keep the screen on"><i></i></button>
+<p id="msg" role="status">Turn it on and your screen stays on while this page is open.</p>
+<p class="about">This is a browser version of my tray app. The app can also turn itself off after 15 minutes to 4 hours.</p>
+<script type="module" src="awake.js"></script>
+</body>
+</html>

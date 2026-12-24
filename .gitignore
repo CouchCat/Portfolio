@@ -1,0 +1,11 @@
+# Private notes
+HANDOFF.md
+PRODUCT.md
+.impeccable/
+
+# Secrets
+.env*
+*.pem
+*.key
+
+node_modules/
